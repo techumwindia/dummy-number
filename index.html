@@ -52,6 +52,8 @@ th{position:sticky;top:0;background:#f7f9fa}
  .pages{zoom:1!important;display:block;gap:0}
  .page{outline:none!important;break-after:page;page-break-after:always}
  .page:last-child{break-after:auto;page-break-after:auto}
+ .sheet{break-after:page;page-break-after:always}.sheet:last-child{break-after:auto;page-break-after:auto}
+ .sheet .page{break-after:auto;page-break-after:auto}
  .lbl{outline:none!important}
  .bad{display:none}
 }
@@ -82,6 +84,7 @@ th{position:sticky;top:0;background:#f7f9fa}
    <label>Copies column <select id="cc"></select></label>
    <label>Copies (if no column) <input type="number" id="copies" min="1" value="1"></label>
    <label class="chk"><input type="checkbox" id="newRow"> Start each Excel row on a new print row</label>
+   <label>Rotate print (if it comes out sideways) <select id="rot"><option value="0">No rotation</option><option value="90">Rotate 90°</option><option value="270">Rotate 270°</option></select></label>
   </section>
 
   <section class="card">
@@ -231,7 +234,9 @@ function labels(){
 }
 
 function render(){
- $('pageStyle').textContent='@page{size:'+cfg.pageW+'mm '+cfg.pageH+'mm;margin:0}';
+ const rot=+$('rot').value;
+ try{localStorage.setItem('lblrot',rot)}catch(e){}
+ $('pageStyle').textContent='@page{size:'+(rot?cfg.pageH+'mm '+cfg.pageW:cfg.pageW+'mm '+cfg.pageH)+'mm;margin:0}';
  const L=labels(),cols=Math.max(1,cfg.cols|0);
  const lw=(cfg.pageW-cfg.mL-cfg.mR-cfg.gap*(cols-1))/cols;
  const c1=+$('c1').value,cb=+$('cb').value,c2=+$('c2').value,pre=$('pre').value,show=$('showVal').checked;
@@ -255,7 +260,14 @@ function render(){
    }
    inn.appendChild(d);
   }
-  pg.appendChild(inn);box.appendChild(pg);
+  pg.appendChild(inn);
+  if(rot){
+   const sh=document.createElement('div');sh.className='sheet';
+   sh.style.cssText='width:'+cfg.pageH+'mm;height:'+cfg.pageW+'mm;position:relative;overflow:hidden;background:#fff';
+   pg.style.position='absolute';pg.style.left='0';pg.style.top='0';pg.style.transformOrigin='top left';
+   pg.style.transform=rot===90?'translateX('+cfg.pageH+'mm) rotate(90deg)':'translateY('+cfg.pageW+'mm) rotate(-90deg)';
+   sh.appendChild(pg);box.appendChild(sh);
+  }else box.appendChild(pg);
  }
  const pages=Math.ceil(L.length/cols);
  $('sum').textContent=sel.size+' rows selected → '+L.filter(Boolean).length+' labels on '+pages+' print page'+(pages===1?'':'s');
@@ -265,7 +277,8 @@ NUM.forEach(k=>{
  const el=$(k);el.value=cfg[k];
  el.addEventListener('input',()=>{const v=parseFloat(el.value);if(!isNaN(v)){cfg[k]=v;save();render()}});
 });
-['c1','cb','c2','cc','fmt','pre','showVal','copies','newRow'].forEach(id=>$(id).addEventListener('change',render));
+try{const r=localStorage.getItem('lblrot');if(r)$('rot').value=r}catch(e){}
+['c1','cb','c2','cc','fmt','pre','showVal','copies','newRow','rot'].forEach(id=>$(id).addEventListener('change',render));
 $('copies').addEventListener('input',render);
 $('reset').addEventListener('click',()=>{cfg={...DEF};NUM.forEach(k=>$(k).value=cfg[k]);save();render()});
 $('print').addEventListener('click',()=>{
