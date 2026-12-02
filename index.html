@@ -81,6 +81,7 @@ th{position:sticky;top:0;background:#f7f9fa}
    <label>Bottom line prefix <select id="pre"><option value="">(none)</option><option value="₹ ">₹</option><option value="MRP ₹ ">MRP ₹</option><option value="Rs. ">Rs.</option></select></label>
    <label>Copies column <select id="cc"></select></label>
    <label>Copies (if no column) <input type="number" id="copies" min="1" value="1"></label>
+   <label class="chk"><input type="checkbox" id="newRow"> Start each Excel row on a new print row</label>
   </section>
 
   <section class="card">
@@ -185,7 +186,7 @@ $('sample').addEventListener('click',()=>{
 function guess(words){const i=headers.findIndex(h=>words.some(w=>h.toLowerCase().includes(w)));return i}
 function fillSelects(){
  const opts='<option value="-1">(none)</option>'+headers.map((h,i)=>'<option value="'+i+'">'+esc(h)+'</option>').join('');
- const map={c1:['name','product','item','desc'],cb:['barcode','bar code','ean','sku','code'],c2:['price','mrp','rate','amount'],cc:['copies','qty','quantity','count']};
+ const map={c1:['name','product','item','desc'],cb:['dummy','barcode','bar code','ean','sku','code'],c2:['price','mrp','rate','amount'],cc:['copies','qty','quantity','count']};
  for(const id in map){$(id).innerHTML=opts;$(id).value=guess(map[id])}
 }
 
@@ -223,6 +224,8 @@ function labels(){
   const r=rows[i];let n=def;
   if(cc>=0){const v=parseInt(r[cc]);n=isNaN(v)?def:Math.max(0,v)}
   for(let k=0;k<n;k++)out.push(r);
+  const cols=Math.max(1,cfg.cols|0);
+  if($('newRow').checked)while(out.length%cols)out.push(null);
  });
  return out;
 }
@@ -255,18 +258,18 @@ function render(){
   pg.appendChild(inn);box.appendChild(pg);
  }
  const pages=Math.ceil(L.length/cols);
- $('sum').textContent=sel.size+' rows selected → '+L.length+' labels on '+pages+' print page'+(pages===1?'':'s');
+ $('sum').textContent=sel.size+' rows selected → '+L.filter(Boolean).length+' labels on '+pages+' print page'+(pages===1?'':'s');
 }
 
 NUM.forEach(k=>{
  const el=$(k);el.value=cfg[k];
  el.addEventListener('input',()=>{const v=parseFloat(el.value);if(!isNaN(v)){cfg[k]=v;save();render()}});
 });
-['c1','cb','c2','cc','fmt','pre','showVal','copies'].forEach(id=>$(id).addEventListener('change',render));
+['c1','cb','c2','cc','fmt','pre','showVal','copies','newRow'].forEach(id=>$(id).addEventListener('change',render));
 $('copies').addEventListener('input',render);
 $('reset').addEventListener('click',()=>{cfg={...DEF};NUM.forEach(k=>$(k).value=cfg[k]);save();render()});
 $('print').addEventListener('click',()=>{
- if(!labels().length){$('sum').innerHTML='<span class="err">Load a file and select rows first.</span>';return}
+ if(!labels().some(Boolean)){$('sum').innerHTML='<span class="err">Load a file and select rows first.</span>';return}
  window.print();
 });
 fillSelects();render();
