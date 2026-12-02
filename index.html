@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Excel Label Printer</title>
+<style id="pageStyle">@page{size:104mm 25mm;margin:0}</style>
+<style>
+:root{--ink:#16202a;--mut:#5b6770;--line:#d9dee2;--acc:#0b6bcb;--bg:#f4f6f8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",Roboto,Arial,sans-serif}
+.app{max-width:1100px;margin:0 auto;padding:20px 16px 8px}
+h1{font-size:26px;margin:0 0 2px}
+.sub{color:var(--mut);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card h2{font-size:15px;margin:0 0 10px}
+.card h2 b{display:inline-block;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;text-align:center;font-size:13px;line-height:22px;margin-right:6px}
+label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0;font-size:14px}
+label.chk{justify-content:flex-start}
+select,input[type=number]{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;min-width:0;width:170px;background:#fff}
+input[type=number]{width:90px}
+button{font:inherit;padding:8px 14px;border-radius:7px;border:1px solid var(--line);background:#fff;cursor:pointer}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600;font-size:17px;padding:11px 26px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row2{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
+.row2 input[type=number]{width:72px}
+.status{color:var(--mut);font-size:13px;margin-top:8px}
+.tbl{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:4px 8px;border-bottom:1px solid #eef0f2;text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:#f7f9fa}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:16px 0 8px}
+.sum{font-weight:600}
+.tips{font-size:13px;color:var(--mut);margin:0;padding-left:18px}
+.err{color:#b3261e}
+.pv{overflow-x:auto;padding:4px 16px 40px;max-width:1100px;margin:0 auto}
+.pv h2{font-size:15px;margin:8px 0}
+/* label pages */
+.pages{zoom:1.8;display:flex;flex-direction:column;gap:3mm;align-items:flex-start}
+.page{background:#fff;color:#000;overflow:hidden;outline:1px dashed #aab;position:relative}
+.inner{display:flex;height:100%}
+.lbl{height:100%;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0.8mm 1mm;outline:1px dotted #dde;font-family:Arial,Helvetica,sans-serif;color:#000}
+.lbl div{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.1;text-align:center}
+.t1{font-weight:700}
+.lbl svg{display:block;margin:0.4mm 0}
+.bad{font-size:7pt;color:#b3261e}
+@media print{
+ html,body{margin:0;background:#fff}
+ .app,.pv h2{display:none!important}
+ .pv{padding:0;margin:0;max-width:none;overflow:visible}
+ .pages{zoom:1!important;display:block;gap:0}
+ .page{outline:none!important;break-after:page;page-break-after:always}
+ .page:last-child{break-after:auto;page-break-after:auto}
+ .lbl{outline:none!important}
+ .bad{display:none}
+}
+</style>
+</head>
+<body>
+<main class="app">
+ <h1>Excel → Label Printer</h1>
+ <p class="sub">For TVS LP 46 Lite · 2 labels across · 104 × 25 mm roll (50.7 × 25 mm each)</p>
+
+ <div class="grid">
+  <section class="card">
+   <h2><b>1</b>Upload Excel</h2>
+   <input type="file" id="file" accept=".xlsx,.xls,.csv">
+   <label>Sheet <select id="sheet"></select></label>
+   <button id="sample" type="button">Try with sample data</button>
+   <div class="status" id="status">First row of the sheet must be the column headings.</div>
+  </section>
+
+  <section class="card">
+   <h2><b>2</b>What goes on the label</h2>
+   <label>Top line <select id="c1"></select></label>
+   <label>Barcode <select id="cb"></select></label>
+   <label>Barcode type <select id="fmt"><option>CODE128</option><option>EAN13</option><option>CODE39</option></select></label>
+   <label class="chk"><input type="checkbox" id="showVal" checked> Print number under barcode</label>
+   <label>Bottom line <select id="c2"></select></label>
+   <label>Bottom line prefix <select id="pre"><option value="">(none)</option><option value="₹ ">₹</option><option value="MRP ₹ ">MRP ₹</option><option value="Rs. ">Rs.</option></select></label>
+   <label>Copies column <select id="cc"></select></label>
+   <label>Copies (if no column) <input type="number" id="copies" min="1" value="1"></label>
+  </section>
+
+  <section class="card">
+   <h2><b>3</b>Label setup (mm)</h2>
+   <div class="row2">
+    <label>Page width <input type="number" step="0.1" id="pageW"></label>
+    <label>Page height <input type="number" step="0.1" id="pageH"></label>
+    <label>Labels across <input type="number" min="1" max="4" id="cols"></label>
+    <label>Gap between <input type="number" step="0.1" id="gap"></label>
+    <label>Left margin <input type="number" step="0.1" id="mL"></label>
+    <label>Right margin <input type="number" step="0.1" id="mR"></label>
+    <label>Barcode height <input type="number" step="0.5" id="barH"></label>
+    <label>Top text (pt) <input type="number" step="0.5" id="f1"></label>
+    <label>Bottom text (pt) <input type="number" step="0.5" id="f2"></label>
+    <label>Number (pt) <input type="number" step="0.5" id="fv"></label>
+    <label>Shift right <input type="number" step="0.1" id="offX"></label>
+    <label>Shift down <input type="number" step="0.1" id="offY"></label>
+   </div>
+   <button id="reset" type="button">Reset to default</button>
+  </section>
+ </div>
+
+ <section class="card" style="margin-top:14px">
+  <h2><b>4</b>Choose rows</h2>
+  <div class="tbl" id="tbl"><p class="status" style="padding:8px">No file loaded yet.</p></div>
+ </section>
+
+ <div class="bar">
+  <button class="pri" id="print" type="button">Print labels</button>
+  <span class="sum" id="sum">0 labels</span>
+ </div>
+ <ul class="tips">
+  <li>In the print window: Printer = <b>LP 46 Lite</b>, Margins = <b>None</b>, Scale = <b>Default / 100</b>, untick <b>Headers and footers</b>.</li>
+  <li>In the printer driver, set paper size to <b>104 × 25 mm</b> (Printer properties → Preferences → Page Setup). Do this once.</li>
+  <li>Print slightly off? Use “Shift right / Shift down” in step 3. Settings are saved automatically.</li>
+  <li>Long barcode numbers: format that Excel column as <b>Text</b> so Excel doesn’t turn them into 8.9E+12.</li>
+ </ul>
+</main>
+
+<section class="pv">
+ <h2>Preview (each dashed box = one print page)</h2>
+ <div class="pages" id="pages"></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={pageW:104,pageH:25,cols:2,gap:0,mL:1.3,mR:1.3,barH:9,f1:9,f2:9,fv:7,offX:0,offY:0};
+const NUM=Object.keys(DEF);
+let cfg={...DEF};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('lblcfg')||'{}'))}catch(e){}
+let wb=null,headers=[],rows=[],sel=new Set();
+
+const save=()=>{try{localStorage.setItem('lblcfg',JSON.stringify(cfg))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function cellText(v){
+ if(v==null)return'';
+ if(v instanceof Date){const d=v;return String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear()}
+ if(typeof v==='number')return Number.isInteger(v)?v.toLocaleString('fullwide',{useGrouping:false}):String(+v.toFixed(2));
+ return String(v).trim();
+}
+
+function setData(h,r){
+ headers=h.map((x,i)=>cellText(x)||('Column '+(i+1)));
+ rows=r.map(a=>headers.map((_,i)=>cellText(a[i]))).filter(a=>a.some(x=>x!==''));
+ sel=new Set(rows.map((_,i)=>i));
+ fillSelects();renderTable();render();
+ $('status').textContent=rows.length+' rows loaded, '+headers.length+' columns.';
+}
+
+function loadSheet(name){
+ const a=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:true});
+ if(!a.length){$('status').textContent='This sheet is empty.';return}
+ setData(a[0],a.slice(1));
+}
+
+$('file').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;
+ if(typeof XLSX==='undefined'){$('status').innerHTML='<span class="err">Excel reader did not load. Check the internet connection and reload.</span>';return}
+ const rd=new FileReader();
+ rd.onload=()=>{
+  try{
+   wb=XLSX.read(new Uint8Array(rd.result),{type:'array',cellDates:true});
+   $('sheet').innerHTML=wb.SheetNames.map(n=>'<option>'+esc(n)+'</option>').join('');
+   loadSheet(wb.SheetNames[0]);
+  }catch(err){$('status').innerHTML='<span class="err">Could not read this file.</span>'}
+ };
+ rd.readAsArrayBuffer(f);
+});
+$('sheet').addEventListener('change',e=>wb&&loadSheet(e.target.value));
+
+$('sample').addEventListener('click',()=>{
+ $('sheet').innerHTML='<option>Sample</option>';
+ setData(['Product','Price','Barcode','Copies'],[
+  ['Cotton Shirt M',499,'8901234560012',2],['Cotton Shirt L',549,'8901234560029',2],
+  ['Denim Jeans 32',1199,'8901234560036',1],['Kids T-Shirt',299,'8901234560043',3]]);
+});
+
+function guess(words){const i=headers.findIndex(h=>words.some(w=>h.toLowerCase().includes(w)));return i}
+function fillSelects(){
+ const opts='<option value="-1">(none)</option>'+headers.map((h,i)=>'<option value="'+i+'">'+esc(h)+'</option>').join('');
+ const map={c1:['name','product','item','desc'],cb:['barcode','bar code','ean','sku','code'],c2:['price','mrp','rate','amount'],cc:['copies','qty','quantity','count']};
+ for(const id in map){$(id).innerHTML=opts;$(id).value=guess(map[id])}
+}
+
+function renderTable(){
+ if(!rows.length){$('tbl').innerHTML='<p class="status" style="padding:8px">No rows.</p>';return}
+ let h='<table><thead><tr><th><input type="checkbox" id="all" '+(sel.size===rows.length?'checked':'')+'></th><th>#</th>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>';
+ h+=rows.map((r,i)=>'<tr><td><input type="checkbox" data-i="'+i+'" '+(sel.has(i)?'checked':'')+'></td><td>'+(i+2)+'</td>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('');
+ $('tbl').innerHTML=h+'</tbody></table>';
+}
+$('tbl').addEventListener('change',e=>{
+ const t=e.target;
+ if(t.id==='all'){sel=t.checked?new Set(rows.map((_,i)=>i)):new Set();renderTable()}
+ else if(t.dataset.i){t.checked?sel.add(+t.dataset.i):sel.delete(+t.dataset.i)}
+ render();
+});
+
+function barcode(val,maxW){
+ const s=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ let ok=true;
+ try{JsBarcode(s,val,{format:$('fmt').value,width:1,height:40,margin:0,displayValue:false,valid:v=>{ok=v}})}catch(e){ok=false}
+ if(!ok)return null;
+ const w=parseFloat(s.getAttribute('width')),h=parseFloat(s.getAttribute('height'));
+ s.setAttribute('viewBox','0 0 '+w+' '+h);
+ // 203 dpi = 8 dots/mm: keep bars on whole printer dots
+ const m=[0.375,0.25,0.125].find(m=>w*m<=maxW)||maxW/w;
+ s.setAttribute('width',(w*m).toFixed(3)+'mm');
+ s.setAttribute('height',cfg.barH+'mm');
+ s.setAttribute('preserveAspectRatio','none');
+ return s;
+}
+
+function labels(){
+ const cc=+$('cc').value,def=Math.max(1,parseInt($('copies').value)||1),out=[];
+ [...sel].sort((a,b)=>a-b).forEach(i=>{
+  const r=rows[i];let n=def;
+  if(cc>=0){const v=parseInt(r[cc]);n=isNaN(v)?def:Math.max(0,v)}
+  for(let k=0;k<n;k++)out.push(r);
+ });
+ return out;
+}
+
+function render(){
+ $('pageStyle').textContent='@page{size:'+cfg.pageW+'mm '+cfg.pageH+'mm;margin:0}';
+ const L=labels(),cols=Math.max(1,cfg.cols|0);
+ const lw=(cfg.pageW-cfg.mL-cfg.mR-cfg.gap*(cols-1))/cols;
+ const c1=+$('c1').value,cb=+$('cb').value,c2=+$('c2').value,pre=$('pre').value,show=$('showVal').checked;
+ const box=$('pages');box.textContent='';
+ for(let p=0;p<L.length;p+=cols){
+  const pg=document.createElement('div');pg.className='page';
+  pg.style.width=cfg.pageW+'mm';pg.style.height=cfg.pageH+'mm';
+  const inn=document.createElement('div');inn.className='inner';
+  inn.style.cssText='padding:0 '+cfg.mR+'mm 0 '+cfg.mL+'mm;gap:'+cfg.gap+'mm;transform:translate('+cfg.offX+'mm,'+cfg.offY+'mm)';
+  for(let k=0;k<cols;k++){
+   const r=L[p+k],d=document.createElement('div');d.className='lbl';d.style.width=lw+'mm';d.style.flex='none';
+   if(r){
+    const add=(cls,txt,pt)=>{const e=document.createElement('div');e.className=cls;e.textContent=txt;e.style.fontSize=pt+'pt';d.appendChild(e)};
+    if(c1>=0&&r[c1])add('t1',r[c1],cfg.f1);
+    if(cb>=0&&r[cb]){
+     const s=barcode(r[cb],lw-2);
+     if(s){d.appendChild(s);if(show)add('tv',r[cb],cfg.fv)}
+     else add('bad','Invalid barcode: '+r[cb],7);
+    }
+    if(c2>=0&&r[c2])add('t2',pre+r[c2],cfg.f2);
+   }
+   inn.appendChild(d);
+  }
+  pg.appendChild(inn);box.appendChild(pg);
+ }
+ const pages=Math.ceil(L.length/cols);
+ $('sum').textContent=sel.size+' rows selected → '+L.length+' labels on '+pages+' print page'+(pages===1?'':'s');
+}
+
+NUM.forEach(k=>{
+ const el=$(k);el.value=cfg[k];
+ el.addEventListener('input',()=>{const v=parseFloat(el.value);if(!isNaN(v)){cfg[k]=v;save();render()}});
+});
+['c1','cb','c2','cc','fmt','pre','showVal','copies'].forEach(id=>$(id).addEventListener('change',render));
+$('copies').addEventListener('input',render);
+$('reset').addEventListener('click',()=>{cfg={...DEF};NUM.forEach(k=>$(k).value=cfg[k]);save();render()});
+$('print').addEventListener('click',()=>{
+ if(!labels().length){$('sum').innerHTML='<span class="err">Load a file and select rows first.</span>';return}
+ window.print();
+});
+fillSelects();render();
+}
+</script>
+</body>
+</html>
